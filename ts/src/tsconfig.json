@@ -13,6 +13,12 @@
     // on the hot Token/Rule classes. useDefineForClassFields stays false
     // so public class-field initialization keeps its pre-es2022 [[Set]]
     // semantics (fields without initializers are not pre-declared).
+    // Other es2022 syntax is emitted as written, and older parsers (such
+    // as browserify 17's acorn 7 at ES2020) reject some of it. So the
+    // source writes no class static block, private instance method or
+    // logical assignment. It gives no public static field an initializer
+    // either: with useDefineForClassFields false, tsc emits one as a
+    // static block. test/compat.test.js checks dist.
     "target": "es2022",
     "useDefineForClassFields": false,
     "declaration": true,

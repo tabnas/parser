@@ -48,7 +48,15 @@
     "README.md",
     "src",
     "dist",
-    "dist-test"
+    "dist-test",
+    "builtins.js",
+    "builtins.d.ts",
+    "error.js",
+    "error.d.ts",
+    "lexer.js",
+    "lexer.d.ts",
+    "utility.js",
+    "utility.d.ts"
   ],
   "exports": {
     ".": "./dist/tabnas.js",
