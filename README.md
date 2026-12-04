@@ -4,6 +4,7 @@
 [![npm](https://tabnas.github.io/status/badges/parser-npm.svg)](https://www.npmjs.com/package/@tabnas/parser)
 [![CI](https://github.com/tabnas/parser/actions/workflows/ci.yml/badge.svg)](https://github.com/tabnas/parser/actions/workflows/ci.yml)
 [![go](https://tabnas.github.io/status/badges/parser-go.svg)](https://pkg.go.dev/github.com/tabnas/parser/go)
+[![crates.io](https://tabnas.github.io/status/badges/parser-crate.svg)](https://crates.io/crates/tabnas-parser)
 [![tabnas standard](https://tabnas.github.io/status/badges/parser-standard.svg)](https://tabnas.github.io/status/)
 <!-- /tabnas-badges -->
 
