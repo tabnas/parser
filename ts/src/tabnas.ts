@@ -35,6 +35,7 @@ import type {
   RuleSpec,
   RuleSpecMap,
   RuleState,
+  RuleStep,
   RuleSub,
   RuleDone,
   RuleDoneSub,
@@ -227,14 +228,17 @@ class Tabnas {
   #contAtEnd = null as Tin[] | null
 
   // Static utility / constants for plugin code that holds the class.
-  static util = util      // Shared utility bag.
-  static S = S            // Interned string constants.
-  static OPEN = OPEN      // Rule-state: open phase.
-  static CLOSE = CLOSE    // Rule-state: close phase.
-  static BEFORE = BEFORE  // Rule-step: before the match.
-  static AFTER = AFTER    // Rule-step: after the match.
-  static EMPTY = EMPTY    // Empty-string constant.
-  static SKIP = SKIP      // Skip marker (Symbol).
+  // They are assigned after the class. With useDefineForClassFields off,
+  // an es2022 static initializer is emitted as a class static block, and
+  // older parsers (such as browserify 17's) cannot read one.
+  declare static util: Record<string, any>  // Shared utility bag.
+  declare static S: typeof S                // Interned string constants.
+  declare static OPEN: RuleState            // Rule-state: open phase.
+  declare static CLOSE: RuleState           // Rule-state: close phase.
+  declare static BEFORE: RuleStep           // Rule-step: before the match.
+  declare static AFTER: RuleStep            // Rule-step: after the match.
+  declare static EMPTY: string              // Empty-string constant.
+  declare static SKIP: symbol               // Skip marker (Symbol).
 
 
   constructor(options?: TabnasOptions, parent?: Tabnas) {
@@ -301,7 +305,7 @@ class Tabnas {
     // existing and working.
     const optionsFn = ((change?: Record<string, any>): Record<string, any> => {
       if (null != change) this.#gen++
-      return this.#setOptions(change)
+      return Tabnas.#setOptions(this, change)
     }) as ((change?: Record<string, any>) => Record<string, any>) & Record<string, any>
     deep(optionsFn, internal.merged)
     defprop(this, 'options', {
@@ -356,23 +360,25 @@ class Tabnas {
 
 
   // Hash-private options setter. Public callers go through `options(change)`.
-  #setOptions(change?: Record<string, any>): Record<string, any> {
+  // Static, as is `#startOpeners`: older parsers (such as browserify
+  // 17's) read static private methods but not private instance methods.
+  static #setOptions(inst: Tabnas, change?: Record<string, any>): Record<string, any> {
     if (null != change) {
       // An ill-typed leaf is a load fault here, with the leaf named,
       // rather than a raw TypeError from inside configure() (#143).
       validateOptions(change, defaults)
-      deep(this.#internal.merged, change)
-      configure(this, this.#internal.config, this.#internal.merged)
-      this.#internal.parser = this.#internal.parser.clone(
-        this.#internal.merged,
-        this.#internal.config,
-        this,
+      deep(inst.#internal.merged, change)
+      configure(inst, inst.#internal.config, inst.#internal.merged)
+      inst.#internal.parser = inst.#internal.parser.clone(
+        inst.#internal.merged,
+        inst.#internal.config,
+        inst,
       )
       // Refresh the indexable view on `options` so subsequent
       // property reads see the latest merged tree.
-      deep(this.options, this.#internal.merged)
+      deep(inst.options, inst.#internal.merged)
     }
-    return { ...this.#internal.merged }
+    return { ...inst.#internal.merged }
   }
 
 
@@ -676,7 +682,7 @@ class Tabnas {
       // Empty source with lex.empty enabled returns before a lexer
       // exists, so no end-of-source event ever fires: answer with the
       // start rule's own openers.
-      const startTins = this.#startOpeners(inst)
+      const startTins = Tabnas.#startOpeners(inst)
       return {
         tins: startTins,
         tokens: startTins.map((tin: Tin) => String(inst.token(tin))),
@@ -691,7 +697,7 @@ class Tabnas {
     // rule is built (ctx carries the NORULE sentinel), so offer the
     // start rule's own opening tokens.
     if (0 === tins.length) {
-      tins = this.#startOpeners(inst)
+      tins = Tabnas.#startOpeners(inst)
     }
 
     const tokens = tins.map((tin: Tin) => String(inst.token(tin)))
@@ -701,7 +707,7 @@ class Tabnas {
 
   // The start rule's own opening tokens — the answer for a prefix so
   // short that no rule ever ran.
-  #startOpeners(inst: Tabnas): Tin[] {
+  static #startOpeners(inst: Tabnas): Tin[] {
     const cfg = inst.internal().config
     const startspec: any = (inst.internal().parser as any).rsm[cfg.rule.start]
     const at = startspec?.def?.tcol?.[0]?.[0]
@@ -896,6 +902,16 @@ class Tabnas {
     return util
   }
 }
+
+// The static utility and constants declared in the class.
+Tabnas.util = util
+Tabnas.S = S
+Tabnas.OPEN = OPEN
+Tabnas.CLOSE = CLOSE
+Tabnas.BEFORE = BEFORE
+Tabnas.AFTER = AFTER
+Tabnas.EMPTY = EMPTY
+Tabnas.SKIP = SKIP
 
 
 // Re-export everything plugins might need.

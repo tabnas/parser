@@ -140,7 +140,7 @@ class Parser {
       inst: () => tabnas,
       sub: tabnas.internal().sub,
       rsm: this.rsm,
-      F: (this.#srcfmt ??= srcfmt(this.cfg)),
+      F: (this.#srcfmt ?? (this.#srcfmt = srcfmt(this.cfg))),
       NOTOKEN: notoken,
       NORULE: {} as Rule,
     })
@@ -159,7 +159,7 @@ class Parser {
 
     // The no-rule sentinel Rule is per-parse, but its (empty) spec is
     // immutable and cfg-scoped, so build the spec once per Parser.
-    let norule = makeRule((this.#nrspec ??= makeRuleSpec(this.ji, this.cfg, {})), ctx)
+    let norule = makeRule((this.#nrspec ?? (this.#nrspec = makeRuleSpec(this.ji, this.cfg, {}))), ctx)
     ctx.NORULE = norule
     ctx.rule = norule
 
@@ -486,11 +486,11 @@ class Parser {
       inst: () => tabnas,
       sub: tabnas.internal().sub,
       rsm: this.rsm,
-      F: (this.#srcfmt ??= srcfmt(this.cfg)),
+      F: (this.#srcfmt ?? (this.#srcfmt = srcfmt(this.cfg))),
       NOTOKEN: makeNoToken(),
       NORULE: {} as Rule,
     })
-    const norule = makeRule((this.#nrspec ??= makeRuleSpec(this.ji, this.cfg, {})), ctx)
+    const norule = makeRule((this.#nrspec ?? (this.#nrspec = makeRuleSpec(this.ji, this.cfg, {}))), ctx)
     ctx.NORULE = norule
     ctx.rule = norule
     const tkn = makeToken(

@@ -89,11 +89,11 @@ class Rule {
   #u?: Record<string, any>
   #k?: Record<string, any>
 
-  get n(): Counters { return (this.#n ??= Object.create(null)) }
+  get n(): Counters { return (this.#n ?? (this.#n = Object.create(null))) }
   set n(v: Counters) { this.#n = v }
-  get u(): Record<string, any> { return (this.#u ??= Object.create(null)) }
+  get u(): Record<string, any> { return (this.#u ?? (this.#u = Object.create(null))) }
   set u(v: Record<string, any>) { this.#u = v }
-  get k(): Record<string, any> { return (this.#k ??= Object.create(null)) }
+  get k(): Record<string, any> { return (this.#k ?? (this.#k = Object.create(null))) }
   set k(v: Record<string, any>) { this.#k = v }
 
   // The descriptor of every rule's own `node` accessor: one getter and one
@@ -341,7 +341,7 @@ function mergeHistoryRecord<T>(
     if (inBase === inPublished && (!inBase || Object.is(baseValue, publishedValue))) {
       continue
     }
-    out ??= target()
+    if (null == out) out = target()
     if (inPublished) out[key] = publishedValue as T
     else delete out[key]
   }
@@ -913,12 +913,12 @@ class RuleSpec {
         const pn = rule.rawn()
         if (undefined !== pn) {
           let nn: Counters | undefined = undefined
-          for (let cn in pn) (nn ??= next.n)[cn] = pn[cn]
+          for (let cn in pn) (nn ?? (nn = next.n))[cn] = pn[cn]
         }
         const pk = rule.rawk()
         if (undefined !== pk) {
           let nk: Record<string, any> | undefined = undefined
-          for (let kn in pk) (nk ??= next.k)[kn] = pk[kn]
+          for (let kn in pk) (nk ?? (nk = next.k))[kn] = pk[kn]
         }
         boundedPush = null != ctx.cfg.rule.history
         if (boundedPush) {
@@ -954,12 +954,12 @@ class RuleSpec {
         const pn = rule.rawn()
         if (undefined !== pn) {
           let nn: Counters | undefined = undefined
-          for (let cn in pn) (nn ??= next.n)[cn] = pn[cn]
+          for (let cn in pn) (nn ?? (nn = next.n))[cn] = pn[cn]
         }
         const pk = rule.rawk()
         if (undefined !== pk) {
           let nk: Record<string, any> | undefined = undefined
-          for (let kn in pk) (nk ??= next.k)[kn] = pk[kn]
+          for (let kn in pk) (nk ?? (nk = next.k))[kn] = pk[kn]
         }
         if (logging) why += 'R`' + alt.r + '`'
       }

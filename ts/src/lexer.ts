@@ -78,8 +78,8 @@ const makePoint = (...params: ConstructorParameters<typeof Point>) =>
 
 const STRING_TYPE = 'string'
 
-// Assigned in Token's static block, which alone can reach its private
-// fields: give a token whose cut over a window stands the source's
+// Assigned in Token's `#settle` initializer, which alone can reach its
+// private fields: give a token whose cut over a window stands the source's
 // positions and its own text.
 let settleToken: (tkn: Token, base: number) => void
 
@@ -179,21 +179,23 @@ class Token {
   // of its own text: the window moves on and drops what lies behind it,
   // and a token, or a string value it carries, must not keep the window's
   // text alive (`settleToken`, declared above the class).
-  static {
-    settleToken = (tkn: Token, base: number): void => {
-      const src = tkn.src
-      const own = ownText(src)
-      tkn.#src = own
-      tkn.#ref = undefined
-      const val = tkn.val
-      if (val === src) {
-        tkn.val = own
-      } else if (STRING_TYPE === typeof val) {
-        tkn.val = ownText(val)
-      }
-      tkn.sI += base
+  //
+  // The initializer of a static private field runs once, as the class is
+  // made, and can reach the private fields, as a static block can. Older
+  // parsers (such as browserify 17's) read the field but not the block.
+  static #settle = (settleToken = (tkn: Token, base: number): void => {
+    const src = tkn.src
+    const own = ownText(src)
+    tkn.#src = own
+    tkn.#ref = undefined
+    const val = tkn.val
+    if (val === src) {
+      tkn.val = own
+    } else if (STRING_TYPE === typeof val) {
+      tkn.val = ownText(val)
     }
-  }
+    tkn.sI += base
+  })
 
   toString() {
     return (
@@ -2336,7 +2338,7 @@ class Lex {
   // it at the next token. `src` is the grown window's text after a fill.
   fill(ahead: number): boolean {
     if (undefined !== this.#win) {
-      this.#grow(ahead)
+      Lex.#grow(this, ahead)
     }
     return ahead <= this.pnt.len - this.pnt.sI
   }
@@ -2358,7 +2360,7 @@ class Lex {
     if (undefined === w) {
       return 0 === this.src.length
     }
-    this.#grow(1)
+    Lex.#grow(this, 1)
     return 0 === w.end && undefined === w.failure
   }
 
@@ -2386,7 +2388,7 @@ class Lex {
         w.read()
       }
       cut = Math.min(-1 === nl ? w.text.length : nl + 1, start + w.margin)
-      this.#synced()
+      Lex.#synced(this)
     }
     return {
       text: w.text.substring(0, cut),
@@ -2396,28 +2398,32 @@ class Lex {
     }
   }
 
+  // The lexer's private methods are static, and take the lexer as `lex`:
+  // older parsers (such as browserify 17's) read static private methods
+  // but not private instance methods.
+
   // Fill the window until `ahead` units lie past the cursor or the source
   // is exhausted.
-  #grow(ahead: number): void {
-    const w = this.#win as SourceWindow
-    const at = this.pnt.sI + (this.#cutting ? this.#off : 0)
+  static #grow(lex: Lex, ahead: number): void {
+    const w = lex.#win as SourceWindow
+    const at = lex.pnt.sI + (lex.#cutting ? lex.#off : 0)
     if (w.exhausted || ahead <= w.end - at) {
       return
     }
     while (!w.exhausted && w.end - at < ahead) {
       w.read()
     }
-    this.#synced()
+    Lex.#synced(lex)
   }
 
   // The window's text changed: `src`, the point's length and the
   // remainder follow it.
-  #synced(): void {
-    const w = this.#win as SourceWindow
-    this.src = w.text
-    this.pnt.len = w.end - (this.#cutting ? this.#off : 0)
-    this.fwdSI = -1
-    this.fwd = EMPTY
+  static #synced(lex: Lex): void {
+    const w = lex.#win as SourceWindow
+    lex.src = w.text
+    lex.pnt.len = w.end - (lex.#cutting ? lex.#off : 0)
+    lex.fwdSI = -1
+    lex.fwd = EMPTY
   }
 
   // Drop the text before the oldest token the parser holds, once a block
@@ -2425,23 +2431,23 @@ class Lex {
   // tokens a rewind replays, and its consumed history, which a rewind may
   // replay and a re-cut then read again. Never during a negotiated cut,
   // which sets the parser's replay queue aside (`relex`).
-  #release(): void {
-    const w = this.#win as SourceWindow
-    const pnt = this.pnt
+  static #release(lex: Lex): void {
+    const w = lex.#win as SourceWindow
+    const pnt = lex.pnt
     const floor = w.low + w.block
-    if (pnt.sI < floor || null != this.want) {
+    if (pnt.sI < floor || null != lex.want) {
       return
     }
-    const ctx = this.ctx
+    const ctx = lex.ctx
     const notoken = ctx.NOTOKEN
-    let keep = oldestHeld(ctx.t, Math.min(pnt.sI, this.#keepFrom), floor, notoken)
+    let keep = oldestHeld(ctx.t, Math.min(pnt.sI, lex.#keepFrom), floor, notoken)
     keep = oldestHeld(pnt.token, keep, floor, notoken)
     keep = oldestHeld(ctx.v, keep, floor, notoken)
     if (keep < floor) {
       return
     }
     w.drop(keep)
-    this.#synced()
+    Lex.#synced(lex)
   }
 
   // Cut one token from the window. The window is filled to its margin past
@@ -2452,30 +2458,30 @@ class Lex {
   // twice as far ahead, so that it is the cut the whole text gives. A cut
   // that stands gives its tokens the source's positions and their own
   // text (`settleToken`).
-  #cutWindow(rule: Rule, tI?: number): Token {
-    if (this.#cutting) {
+  static #cutWindow(lex: Lex, rule: Rule, tI?: number): Token {
+    if (lex.#cutting) {
       // A matcher that asks the lexer for a token while one is being cut
       // gets one cut in the window's coordinates, which the cut it runs
       // in settles: nothing moves or is dropped under that cut. At the
       // window's end it is the source's end only once the source is.
-      const p = this.pnt
+      const p = lex.pnt
       if (p.len <= p.sI) {
-        this.touchEnd()
-        this.#match = undefined
-        return (this.#win as SourceWindow).exhausted
-          ? this.token('#ZZ', undefined, '', p)
-          : this.token('#BD', undefined, EMPTY, p, undefined, S.unexpected)
+        lex.touchEnd()
+        lex.#match = undefined
+        return (lex.#win as SourceWindow).exhausted
+          ? lex.token('#ZZ', undefined, '', p)
+          : lex.token('#BD', undefined, EMPTY, p, undefined, S.unexpected)
       }
-      return this.#cut(rule, tI)
+      return Lex.#cut(lex, rule, tI)
     }
-    const w = this.#win as SourceWindow
-    const pnt = this.pnt
+    const w = lex.#win as SourceWindow
+    const pnt = lex.pnt
     let ahead = w.margin
     for (;;) {
-      this.#release()
-      this.#grow(ahead)
+      Lex.#release(lex)
+      Lex.#grow(lex, ahead)
       if (undefined !== w.failure) {
-        throw this.#unreadable(rule)
+        throw Lex.#unreadable(lex, rule)
       }
       const base = w.low
       const sI = pnt.sI
@@ -2484,26 +2490,26 @@ class Lex {
       const queue = pnt.token
       const qN = queue.length
       const end = pnt.end
-      this.#cutting = true
-      this.#off = base
-      this.#touched = false
+      lex.#cutting = true
+      lex.#off = base
+      lex.#touched = false
       pnt.sI = sI - base
       pnt.len = w.text.length
-      this.fwdSI = -1
+      lex.fwdSI = -1
       let tkn: Token
       try {
         if (pnt.len <= pnt.sI) {
           // The source is exhausted at the cursor.
-          this.#match = undefined
-          tkn = pnt.end = this.token('#ZZ', undefined, '', pnt)
+          lex.#match = undefined
+          tkn = pnt.end = lex.token('#ZZ', undefined, '', pnt)
         } else {
-          tkn = this.#cut(rule, tI)
+          tkn = Lex.#cut(lex, rule, tI)
         }
       } finally {
-        this.#cutting = false
-        this.#off = 0
+        lex.#cutting = false
+        lex.#off = 0
         pnt.sI += base
-        this.#synced()
+        Lex.#synced(lex)
       }
       // The cut stands when nothing read to the window's end while the
       // source had more, and it ended inside the window or the source is
@@ -2511,7 +2517,7 @@ class Lex {
       // than the source, even where a later matcher's fill has since read
       // the source to its end: made again, over the window that fill left,
       // it touches nothing and stands (#326).
-      if (!this.#touched && (w.exhausted || pnt.sI < pnt.len)) {
+      if (!lex.#touched && (w.exhausted || pnt.sI < pnt.len)) {
         settleToken(tkn, base)
         const made = pnt.token
         for (let i = made === queue ? qN : 0; i < made.length; i++) {
@@ -2537,18 +2543,18 @@ class Lex {
   // The error a parse fails with when its source could not be read to its
   // end: `unreadable`, the reason as its token's text, at the character
   // after the last one read (Rust's `Unreadable::error`).
-  #unreadable(rule: Rule): TabnasError {
-    const f = (this.#win as SourceWindow).failure as Unreadable
+  static #unreadable(lex: Lex, rule: Rule): TabnasError {
+    const f = (lex.#win as SourceWindow).failure as Unreadable
     const tkn = makeToken(
       '#BD',
-      tokenize('#BD', this.cfg),
+      tokenize('#BD', lex.cfg),
       undefined,
       f.reason,
       makePoint(f.pos, f.pos, f.row, f.col),
       undefined,
       S.unreadable,
     )
-    return new TabnasError(S.unreadable, {}, tkn, rule, this.ctx)
+    return new TabnasError(S.unreadable, {}, tkn, rule, lex.ctx)
   }
 
   // Create a token. Pass `src` when the matcher already holds the
@@ -2604,14 +2610,14 @@ class Lex {
     } else if (0 < pnt.token.length) {
       tkn = pnt.token.shift() as Token
     } else if (undefined !== this.#win) {
-      tkn = this.#cutWindow(rule, tI)
+      tkn = Lex.#cutWindow(this, rule, tI)
       match = this.#match
     } else if (pnt.len <= pnt.sI) {
       pnt.end = this.token('#ZZ', undefined, '', pnt)
 
       tkn = pnt.end
     } else {
-      tkn = this.#cut(rule, tI)
+      tkn = Lex.#cut(this, rule, tI)
       match = this.#match
     }
 
@@ -2651,29 +2657,29 @@ class Lex {
   // starting with its first character, in order, and take the first token
   // one makes, or a bad token if none does. The matcher that made it is
   // left in `#match` for the lex log.
-  #cut(rule: Rule, tI?: number): Token {
-    const pnt = this.pnt
+  static #cut(lex: Lex, rule: Rule, tI?: number): Token {
+    const pnt = lex.pnt
     let tkn: Token | undefined
     let match: LexMatcher | undefined = undefined
 
     // First-char dispatch: run only the matchers that could produce a
     // token starting with this char (non-Latin-1 chars and configs
     // without a table run the full pipeline).
-    const dispatch = this.cfg.lex.dispatch
-    const cc = this.src.charCodeAt(pnt.sI)
+    const dispatch = lex.cfg.lex.dispatch
+    const cc = lex.src.charCodeAt(pnt.sI)
     const mats =
       undefined === dispatch
-        ? this.cfg.lex.match
+        ? lex.cfg.lex.match
         : dispatch[cc < 256 ? cc : 256]
     try {
       for (let mat of mats) {
         // Negotiated lexing: a single-token builtin whose tin is not
         // wanted cannot serve the request; skip it. match/fixed filter
         // internally, per candidate.
-        if (null != this.want) {
+        if (null != lex.want) {
           const nm = (mat as any).matcher
           if ('match' !== nm && 'fixed' !== nm) {
-            const t: any = this.cfg.t
+            const t: any = lex.cfg.t
             const btin =
               'space' === nm ? t.SP :
                 'line' === nm ? t.LN :
@@ -2688,22 +2694,22 @@ class Lex {
               // put the cursor back when what it produced is not
               // wanted. Skipping it outright would deny custom tokens
               // the renegotiation that match and fixed tokens get.
-              const cand = this.speculate(mat, rule, tI)
+              const cand = lex.speculate(mat, rule, tI)
               if (undefined === cand) continue
               tkn = cand
               match = mat
               break
             }
-            if (!this.want.includes(btin)) {
+            if (!lex.want.includes(btin)) {
               continue
             }
           }
         }
 
         if (undefined === BUILTIN_MATCHER[(mat as any).matcher]) {
-          this.refwd()
+          lex.refwd()
         }
-        if ((tkn = mat(this, rule, tI))) {
+        if ((tkn = mat(lex, rule, tI))) {
           match = mat
           break
         }
@@ -2711,23 +2717,23 @@ class Lex {
     } catch (err: any) {
       tkn =
         tkn ||
-        this.token(
+        lex.token(
           '#BD',
           undefined,
-          this.src[pnt.sI],
+          lex.src[pnt.sI],
           pnt,
           { err },
           err.code || S.unexpected,
         )
     }
 
-    this.#match = match
+    lex.#match = match
     return (
       tkn ||
-      this.token(
+      lex.token(
         '#BD',
         undefined,
-        this.src[pnt.sI],
+        lex.src[pnt.sI],
         pnt,
         undefined,
         S.unexpected,
