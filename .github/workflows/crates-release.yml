@@ -34,16 +34,19 @@
 # The kind is read at the workflow's own ref, not at the tag, so
 # a tag cut before .tabnas-kind existed can still be backfilled.
 #
-# THE COMMITTED MANIFEST STAYS PATH-ONLY. Sibling tabnas crates are
-# consumed as `path = "../../<repo>/rs"`, so no repository's CI turns red
-# on the day the engine's minor version moves. This job rewrites each
-# such dependency into a requirement on that crate's newest stable,
-# non-yanked version on crates.io. It first checks that the dependency
-# shares an owner with this crate, and refuses a name that someone else
-# owns rather than depending on it. Path-only dev-dependencies are
-# dropped, as cargo drops them. The job summary records every rewrite,
-# and `cargo publish` then verify-builds the crate against exactly those
-# versions, the ones a consumer gets.
+# THE COMMITTED MANIFEST NAMES PUBLISHED VERSIONS (admin ADR-34). Every
+# tabnas crate this one depends on is a crates.io requirement in the
+# committed rs/Cargo.toml, at its latest release, so the crate publishes
+# as committed, `--locked` where rs/Cargo.lock is committed. A `path`
+# dependency that leaves the repository fails this job: it names a
+# checkout beside this one, which no consumer has. A path inside the
+# repository, to another tabnas crate of its own, is rewritten into a
+# requirement on that crate's newest stable, non-yanked version on
+# crates.io, after a check that the dependency shares an owner with this
+# crate, which refuses a name that someone else owns. Path-only
+# dev-dependencies are dropped, as cargo drops them. The job summary
+# records every rewrite, and `cargo publish` then verify-builds the crate
+# against exactly those versions, the ones a consumer gets.
 #
 # FAILS OPEN on a version already on crates.io: it posts a notice and
 # skips. FAILS CLOSED on everything else: a crate that does not exist yet
@@ -216,11 +219,11 @@ jobs:
                  exit 1 ;;
           esac
 
-      # Resolve sibling tabnas crates from crates.io, not from sibling
-      # checkouts. A checkout would have to exist for every dependency,
-      # including dev-only and transitive ones, at a version that meets
-      # the requirement. The verification build would also compile
-      # against it rather than against what a consumer gets.
+      # A committed manifest names its tabnas dependencies on crates.io
+      # (ADR-34), and then there is nothing to rewrite. A path that leaves
+      # the repository fails here, before anything is published: the
+      # verification build would compile against a checkout beside this
+      # one rather than against what a consumer gets.
       - name: Rewrite path dependencies as crates.io requirements
         id: manifest
         if: steps.decide.outputs.publish == 'true'
@@ -229,16 +232,21 @@ jobs:
           NAME: ${{ steps.v.outputs.name }}
         run: |
           python3 - Cargo.toml "$NAME" <<'PY'
-          # Rewrite rs/Cargo.toml so it resolves from crates.io alone (ADR-21).
-          # Each path dependency on a sibling tabnas crate becomes a requirement
-          # on that crate's newest stable, non-yanked crates.io version.
-          # Path-only dev-dependencies are dropped, as cargo drops them. It fails
-          # closed on anything it does not recognise: a path to a crate that is
-          # not a tabnas crate, a dependency crates.io does not have, one that
-          # shares no owner with this crate, or a path left after the rewrite.
+          # Make rs/Cargo.toml resolve from crates.io alone (ADR-21, ADR-34).
+          # A committed manifest names published versions, so this normally
+          # changes nothing. A path dependency that leaves the repository fails.
+          # One inside it, on another tabnas crate of the repository, becomes a
+          # requirement on that crate's newest stable, non-yanked crates.io
+          # version. Path-only dev-dependencies are dropped, as cargo drops them.
+          # It fails closed on anything it does not recognise: a path to a crate
+          # that is not a tabnas crate, a dependency crates.io does not have, one
+          # that shares no owner with this crate, or a path left after the rewrite.
           import json, os, re, sys, time, tomllib, urllib.error, urllib.request
 
           MANIFEST, ME = sys.argv[1], sys.argv[2]
+          # The manifest is rs/Cargo.toml, so the repository is the folder above
+          # the manifest's own.
+          HOME = os.path.dirname(os.path.dirname(os.path.abspath(MANIFEST)))
           API = os.environ.get("CRATES_API", "https://crates.io/api/v1")
           UA = "tabnas-release (+https://github.com/%s)" % os.environ.get("GITHUB_REPOSITORY", "tabnas")
           KINDS = ("dependencies", "dev-dependencies", "build-dependencies")
@@ -325,6 +333,9 @@ jobs:
                   out.append(line)
                   continue
               was = spec.pop("path")
+              there = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(MANIFEST)), was))
+              if os.path.commonpath([there, HOME]) != HOME:
+                  fail(f"[{sec}] {key} is a path dependency on {was}, outside this repository; a committed manifest names a published version (ADR-34)")
               if "version" in spec:
                   notes.append(f"[{sec}] {key}: path {was} dropped, version {spec['version']} kept")
               elif kind == "dev-dependencies":

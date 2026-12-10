@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 
 cd "$ROOT/rs"
-cargo fmt --all --check
+cargo fmt --check
 cargo build --all-targets --locked
 cargo test --all-targets --locked
 # `--all-targets` EXCLUDES doctests, so the README examples the crate's front
@@ -19,6 +19,11 @@ cargo clippy --all-targets --all-features --locked -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked
 
 cd "$ROOT"
+# The steps below read the checkouts that rust.yml clones beside this one:
+# json's fixtures, and the grammars that gotokdump and the corpus scripts
+# build against this working tree. That is a downstream check (admin
+# ADR-34, Decision 5), not a dependency: the crate above builds from
+# crates.io alone.
 ci/parity/run-parity.sh json ../json/test/spec
 ci/parity/run-parity.sh json test/spec
 node ci/rust/json-fuzz.js
