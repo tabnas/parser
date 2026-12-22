@@ -33,9 +33,11 @@ The prose gate (Vale over the reader-facing pages, see
 from `.github/workflows/docs.yml`. It needs no sibling checkouts and no
 secrets; `make prose` runs the same check locally.
 
-Layout assumption (the org-wide sibling-checkout convention): sibling
-checkouts next to this repo — `<root>/parser`, `<root>/json`,
-`<root>/jsonic` (override the root with `TABNAS_ROOT`).
+Layout assumption of the harnesses that test downstream repositories
+against this working tree: checkouts of them next to this repo —
+`<root>/parser`, `<root>/json`, `<root>/jsonic` (override the root with
+`TABNAS_ROOT`). That is a downstream check (admin ADR-34, Decision 5),
+not a dependency: the engine itself builds from the registries alone.
 
 `fleet/` is the exception: it fetches the checkouts it needs itself, at
 each package's released version, so it needs nothing beside this repo.
@@ -333,7 +335,9 @@ Go, and Rust.
   `TABNAS_ROOT`).
 - `.github/workflows/rust.yml` is its PR workflow. It tests the crate's
   declared Rust 1.85 minimum and clones the strict-JSON and BNF-family
-  compiler dependencies needed by the parity gates.
+  repositories whose fixtures and compilers the parity gates read. They
+  are downstream repositories, not dependencies of the crate, which
+  builds from crates.io alone (admin ADR-34, Decision 5).
 
 This harness found three real engine divergences during bring-up, all
 fixed in the engine alongside it: TS lexed unquoted `__proto__` /

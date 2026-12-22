@@ -55,6 +55,30 @@ script or loop you write, and anything sent to the background.
 
 A quick command that finishes within 30 seconds needs nothing extra.
 
+## Core principle: every port depends on published releases
+
+**Every port depends only on published releases of its dependencies.**
+This is the maintainer's instruction: "for all ports, ts,go,rs, each
+repo MUST use public published versions of deps". It covers TypeScript,
+Go and Rust alike, and every manifest this repository commits:
+
+- **A committed manifest names a published version**: an npm range that
+  the npm registry resolves, a Go module version on the module proxy, a
+  crates.io version. Never a `file:`, `link:` or `portal:` specifier or
+  a bare path, a `replace` that leaves this repository, a committed
+  `go.work`, or a Cargo `path` that leaves this repository. A path inside
+  this repository, to a harness or a benchmark of its own, names no
+  other repository and stays.
+- **CI resolves what a consumer resolves.** Every workflow builds and
+  tests this repository against the registries, at the versions its
+  manifests and lockfiles name. None clones, links or builds another
+  repository in place of a dependency.
+- **A change in another repository arrives by its release.** It is
+  published there first, and this repository's manifest then moves to
+  that release, its latest, as the first core principle has it. A
+  sibling checkout linked for local work is never committed, and a test
+  passed against one says nothing of what a consumer installs.
+
 ## What this project is
 
 tabnas grew out of the **jsonic use case**: parsing lenient,

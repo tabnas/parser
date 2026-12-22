@@ -1,8 +1,8 @@
-github.com/tabnas/debug/go v0.3.9 h1:Lm1Vs1ELjrrOOA64ET5eBcaYBdHTokIEl2bqUfrCD44=
-github.com/tabnas/debug/go v0.3.9/go.mod h1:fFEa1W74l4EHMiXC8eO8GApkSzx3ci62ORC38YOw4nI=
-github.com/tabnas/json/go v0.5.11 h1:H/gMeZ9Z8F4QkkDpK2p0peBdQ3cpBZbe0gXayLqf0bM=
-github.com/tabnas/json/go v0.5.11/go.mod h1:t8q/43LAbKKYDbsVurqeDZJzKRFkygOcLEGM7wqg9MU=
-github.com/tabnas/jsonic/go v0.7.2 h1:16vRSsE+1k1WUVFkOLdxIFK3GqHruz99zI+pqJzYjK0=
-github.com/tabnas/jsonic/go v0.7.2/go.mod h1:/C9BJ0XoYnZw0WHpVN1UbuMEdslA28XcMkIlhzO3bFk=
-github.com/tabnas/support/go v0.3.5 h1:BOjCXg7M+1DhNso2CTso6f/ED7n/q8IASVkrF5PDY9k=
-github.com/tabnas/support/go v0.3.5/go.mod h1:q+EGPO8fRFQAYDwRHFH4lafD5l5W/NCdY8vhN9IJOkY=
+github.com/tabnas/debug/go v0.3.13 h1:Y4iIyMVftR6uZgOYmVmWy9WpWeAsYHNF4UwIuIqp1bg=
+github.com/tabnas/debug/go v0.3.13/go.mod h1:tfu9bTyKlwrYdmKItt6LrGKKckCrWcNCrHMGzSxMcbM=
+github.com/tabnas/json/go v0.5.21 h1:NUY9BPkaBq6NaD1YErkMUVF+x/EjthaIWEJ6CHvyWAw=
+github.com/tabnas/json/go v0.5.21/go.mod h1:IxTRUt+1ScGxLEHZIHNCzlp4jOI/0E7pVovZb+3yKLY=
+github.com/tabnas/jsonic/go v0.7.12 h1:J0yQK0qYay1aun5ZpYPFsCcIMvkUtm6CsiO2Sb2MAy8=
+github.com/tabnas/jsonic/go v0.7.12/go.mod h1:YNdg7KJn/mClF5oY4yPcRhIEh6T1+Qv525Dj+2E62EM=
+github.com/tabnas/support/go v0.3.9 h1:tGaoMTNnPrBw9rtRqQZDmvHpkFgMiMzr3BibEKrtZkc=
+github.com/tabnas/support/go v0.3.9/go.mod h1:q+EGPO8fRFQAYDwRHFH4lafD5l5W/NCdY8vhN9IJOkY=
